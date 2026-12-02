@@ -22,6 +22,7 @@
         .fatwa-content p { margin-bottom: 16px; font-size: 16px; color: #2d3748; }
         .back-btn { display: inline-block; margin-top: 25px; background-color: #b7791f; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
         .back-btn:hover { background-color: #975a16; }
+        .dua-note { margin-top: 22px; padding-top: 14px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 16px; font-weight: 700; color: #1a365d; }
         .not-found { text-align: center; padding: 30px 10px; color: #4a5568; }
     </style>
 </head>
@@ -86,6 +87,7 @@
                         ${content}
                     </div>
                     <a href="fatwas.html" class="back-btn">العودة إلى الفتاوى</a>
+                    <p class="dua-note">لا تنسنا من دعوة صالحة بظهر الغيب</p>
                 `;
             } catch (err) {
                 showNotFound("تعذر تحميل نص هذه الفتوى، قد يكون ملفها غير منشور بعد.");
@@ -103,5 +105,4 @@
         });
     </script>
 </body>
-            </html>
-            
+</html>
