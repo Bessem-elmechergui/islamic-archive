@@ -20,8 +20,13 @@
         .fatwa-title { font-size: 24px; color: #1a365d; margin-bottom: 12px; line-height: 1.5; }
         .fatwa-meta { font-size: 14px; color: #4a5568; margin-bottom: 24px; padding-bottom: 14px; border-bottom: 1px solid #edf2f7; display: flex; flex-wrap: wrap; gap: 15px; }
         .fatwa-content p { margin-bottom: 16px; font-size: 16px; color: #2d3748; }
-        .back-btn { display: inline-block; margin-top: 25px; background-color: #b7791f; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
+        .fatwa-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 25px; }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; background-color: #b7791f; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
         .back-btn:hover { background-color: #975a16; }
+        .share-btn { display: inline-flex; align-items: center; gap: 6px; background-color: #edf2f7; color: #1a365d; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 4px; font-family: 'Cairo', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .share-btn:hover { background-color: #1a365d; color: #ffffff; border-color: #1a365d; }
+        .share-toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 14px); background-color: #1a365d; color: #ffffff; padding: 8px 18px; border-radius: 20px; font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.18); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 9999; }
+        .share-toast.show { opacity: 1; transform: translate(-50%, 0); }
         .dua-note { margin-top: 22px; padding-top: 14px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 16px; font-weight: 700; color: #1a365d; }
         .not-found { text-align: center; padding: 30px 10px; color: #4a5568; }
     </style>
@@ -48,8 +53,69 @@
         </div>
     </div>
 
+    <div id="shareToast" class="share-toast" role="status" aria-live="polite">تم نسخ الرابط</div>
+
     <script src="fatwas.js"></script>
     <script>
+        function showToast(msg) {
+            const toast = document.getElementById("shareToast");
+            if (!toast) return;
+            toast.textContent = msg || "تم نسخ الرابط";
+            toast.classList.remove("show");
+            void toast.offsetWidth;
+            toast.classList.add("show");
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2200);
+        }
+
+        async function shareFatwa(title, directUrl) {
+            const url = directUrl || window.location.href;
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: title,
+                        text: title,
+                        url: url
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                }
+            }
+
+            const combinedText = `${title}\n${url}`;
+            let copied = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(combinedText);
+                    copied = true;
+                } catch (_) {
+                    copied = false;
+                }
+            }
+
+            if (!copied) {
+                const ta = document.createElement("textarea");
+                ta.value = combinedText;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    copied = document.execCommand("copy");
+                } catch (_) {
+                    copied = false;
+                }
+                document.body.removeChild(ta);
+            }
+
+            if (copied) {
+                showToast("تم نسخ الرابط");
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", async function () {
             const container = document.getElementById("fatwaContainer");
             const params = new URLSearchParams(window.location.search);
@@ -75,6 +141,7 @@
                 const author = fatwaData.author || (metaFromIndex && metaFromIndex.author) || "";
                 const date = fatwaData.date || (metaFromIndex && metaFromIndex.date) || "";
                 const content = fatwaData.content || "";
+                const directUrl = window.location.href;
 
                 document.title = title + " - الفتاوى";
                 container.innerHTML = `
@@ -86,9 +153,19 @@
                     <div class="fatwa-content">
                         ${content}
                     </div>
-                    <a href="fatwas.html" class="back-btn">العودة إلى الفتاوى</a>
+                    <div class="fatwa-actions">
+                        <a href="fatwas.html" class="back-btn">العودة إلى الفتاوى</a>
+                        <button type="button" id="shareFatwaBtn" class="share-btn"><i class="fas fa-share-nodes"></i> مشاركة</button>
+                    </div>
                     <p class="dua-note">لا تنسنا من دعوة صالحة بظهر الغيب</p>
                 `;
+
+                const shareBtn = document.getElementById("shareFatwaBtn");
+                if (shareBtn) {
+                    shareBtn.addEventListener("click", function() {
+                        shareFatwa(title, directUrl);
+                    });
+                }
             } catch (err) {
                 showNotFound("تعذر تحميل نص هذه الفتوى، قد يكون ملفها غير منشور بعد.");
             }
