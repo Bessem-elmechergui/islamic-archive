@@ -21,8 +21,13 @@
         .article-meta { font-size: 14px; color: #4a5568; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #edf2f7; display: flex; flex-wrap: wrap; gap: 15px; }
         .article-content { font-size: 17px; color: #2d3748; }
         .article-content p { margin-bottom: 16px; }
-        .back-btn { display: inline-block; margin-top: 25px; background-color: #1a365d; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
+        .durar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 25px; }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; background-color: #1a365d; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
         .back-btn:hover { background-color: #2c5282; }
+        .share-btn { display: inline-flex; align-items: center; gap: 6px; background-color: #fdf8ef; color: #976414; border: 1px solid #d69e2e; padding: 8px 16px; border-radius: 4px; font-family: 'Cairo', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .share-btn:hover { background-color: #b7791f; color: #ffffff; border-color: #b7791f; }
+        .share-toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 14px); background-color: #1a365d; color: #ffffff; padding: 8px 18px; border-radius: 20px; font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.18); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 9999; }
+        .share-toast.show { opacity: 1; transform: translate(-50%, 0); }
         .dua-note { margin-top: 22px; padding-top: 14px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 16px; font-weight: 700; color: #1a365d; }
     </style>
 </head>
@@ -48,9 +53,79 @@
         </div>
     </div>
 
+    <div id="shareToast" class="share-toast" role="status" aria-live="polite">تم نسخ الرابط</div>
+
     <script src="durar.js"></script>
 
     <script>
+        function showToast(msg) {
+            const toast = document.getElementById("shareToast");
+            if (!toast) return;
+            toast.textContent = msg || "تم نسخ الرابط";
+            toast.classList.remove("show");
+            void toast.offsetWidth;
+            toast.classList.add("show");
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2200);
+        }
+
+        async function shareDurar(title, directUrl) {
+            const url = directUrl || window.location.href;
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: title,
+                        text: title,
+                        url: url
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                }
+            }
+
+            const combinedText = `${title}\n${url}`;
+            let copied = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(combinedText);
+                    copied = true;
+                } catch (_) {
+                    copied = false;
+                }
+            }
+
+            if (!copied) {
+                const ta = document.createElement("textarea");
+                ta.value = combinedText;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    copied = document.execCommand("copy");
+                } catch (_) {
+                    copied = false;
+                }
+                document.body.removeChild(ta);
+            }
+
+            if (copied) {
+                showToast("تم نسخ الرابط");
+            }
+        }
+
+        function bindShareButton(title, directUrl) {
+            const shareBtn = document.getElementById("shareDurarBtn");
+            if (shareBtn) {
+                shareBtn.addEventListener("click", function() {
+                    shareDurar(title, directUrl);
+                });
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", function() {
             const box = document.getElementById("durarBox");
             const params = new URLSearchParams(window.location.search);
@@ -67,6 +142,7 @@
             const metaItem = (typeof allDurar !== "undefined")
                 ? allDurar.find(item => item.id === id)
                 : null;
+            const directUrl = window.location.href;
 
             fetch(`data/durar/${encodeURIComponent(id)}.json`)
                 .then(response => {
@@ -88,23 +164,32 @@
                             ${date ? `<span><i class="fa-regular fa-calendar"></i> ${date}</span>` : ""}
                         </div>
                         <div class="article-content">${content}</div>
-                        <a href="durar.html" class="back-btn"><i class="fa-solid fa-arrow-right"></i> العودة إلى درر وفوائد للشيخين</a>
+                        <div class="durar-actions">
+                            <a href="durar.html" class="back-btn"><i class="fa-solid fa-arrow-right"></i> العودة إلى درر وفوائد للشيخين</a>
+                            <button type="button" id="shareDurarBtn" class="share-btn"><i class="fa-solid fa-share-nodes"></i> مشاركة</button>
+                        </div>
                         <p class="dua-note">لا تنسنا من دعوة صالحة بظهر الغيب</p>
                     `;
+                    bindShareButton(title, directUrl);
                 })
                 .catch(() => {
                     if (metaItem) {
-                        document.title = `${metaItem.title} - الأرشيف العلمي`;
+                        const fallbackTitle = metaItem.title || "درة وفائدة";
+                        document.title = `${fallbackTitle} - الأرشيف العلمي`;
                         box.innerHTML = `
-                            <h2 class="article-title">${metaItem.title}</h2>
+                            <h2 class="article-title">${fallbackTitle}</h2>
                             <div class="article-meta">
                                 ${metaItem.author ? `<span><i class="fa-solid fa-user"></i> ${metaItem.author}</span>` : ""}
                                 ${metaItem.date ? `<span><i class="fa-regular fa-calendar"></i> ${metaItem.date}</span>` : ""}
                             </div>
                             <div class="article-content"><p>${metaItem.snippet || ""}</p></div>
-                            <a href="durar.html" class="back-btn"><i class="fa-solid fa-arrow-right"></i> العودة إلى درر وفوائد للشيخين</a>
+                            <div class="durar-actions">
+                                <a href="durar.html" class="back-btn"><i class="fa-solid fa-arrow-right"></i> العودة إلى درر وفوائد للشيخين</a>
+                                <button type="button" id="shareDurarBtn" class="share-btn"><i class="fa-solid fa-share-nodes"></i> مشاركة</button>
+                            </div>
                             <p class="dua-note">لا تنسنا من دعوة صالحة بظهر الغيب</p>
                         `;
+                        bindShareButton(fallbackTitle, directUrl);
                     } else {
                         box.innerHTML = `
                             <p style="text-align: center; color: #c53030;">تعذّر العثور على المادة المطلوبة.</p>
@@ -115,4 +200,5 @@
         });
     </script>
 </body>
-</html>
+    </html>
+    
