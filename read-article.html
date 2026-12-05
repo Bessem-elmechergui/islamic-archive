@@ -22,8 +22,13 @@
         .article-title { font-size: 22px; color: #1a365d; margin-bottom: 10px; line-height: 1.6; }
         .article-author { font-size: 15px; color: #4a5568; font-weight: bold; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px dashed #e2e8f0; }
         .article-content p { font-size: 16px; color: #2d3748; margin-bottom: 15px; text-align: justify; line-height: 2; }
-        .back-btn { display: inline-block; margin-top: 25px; background-color: #1a365d; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
+        .article-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 25px; }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; background-color: #1a365d; color: #fff; padding: 8px 18px; border-radius: 4px; text-decoration: none; font-size: 14px; transition: 0.3s; }
         .back-btn:hover { background-color: #2c5282; }
+        .share-btn { display: inline-flex; align-items: center; gap: 6px; background-color: #fdf8ef; color: #976414; border: 1px solid #d69e2e; padding: 8px 16px; border-radius: 4px; font-family: 'Cairo', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .share-btn:hover { background-color: #b7791f; color: #ffffff; border-color: #b7791f; }
+        .share-toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 14px); background-color: #1a365d; color: #ffffff; padding: 8px 18px; border-radius: 20px; font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,0.18); opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 9999; }
+        .share-toast.show { opacity: 1; transform: translate(-50%, 0); }
         .dua-note { margin-top: 22px; padding-top: 14px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 16px; font-weight: 700; color: #1a365d; }
     </style>
 </head>
@@ -52,9 +57,70 @@
         </div>
     </div>
 
+    <div id="shareToast" class="share-toast" role="status" aria-live="polite">تم نسخ الرابط</div>
+
     <!-- ملف فهرس المقالات -->
     <script src="articles.js"></script>
     <script>
+        function showToast(msg) {
+            const toast = document.getElementById("shareToast");
+            if (!toast) return;
+            toast.textContent = msg || "تم نسخ الرابط";
+            toast.classList.remove("show");
+            void toast.offsetWidth;
+            toast.classList.add("show");
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2200);
+        }
+
+        async function shareArticle(title, directUrl) {
+            const url = directUrl || window.location.href;
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: title,
+                        text: title,
+                        url: url
+                    });
+                    return;
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                }
+            }
+
+            const combinedText = `${title}\n${url}`;
+            let copied = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(combinedText);
+                    copied = true;
+                } catch (_) {
+                    copied = false;
+                }
+            }
+
+            if (!copied) {
+                const ta = document.createElement("textarea");
+                ta.value = combinedText;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    copied = document.execCommand("copy");
+                } catch (_) {
+                    copied = false;
+                }
+                document.body.removeChild(ta);
+            }
+
+            if (copied) {
+                showToast("تم نسخ الرابط");
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", async function() {
             const urlParams = new URLSearchParams(window.location.search);
             const articleId = urlParams.get('id');
@@ -80,6 +146,7 @@
                 const author = articleData.author || (metaFromIndex && metaFromIndex.author) || "";
                 const date = articleData.date || (metaFromIndex && metaFromIndex.date) || "";
                 const content = articleData.content || "";
+                const directUrl = window.location.href;
 
                 document.title = title + " - الأرشيف العلمي";
                 container.innerHTML = `
@@ -91,9 +158,19 @@
                     <div class="article-content">
                         ${content}
                     </div>
-                    <a href="articles.html" class="back-btn"><i class="fas fa-arrow-right"></i> العودة إلى المقالات</a>
+                    <div class="article-actions">
+                        <a href="articles.html" class="back-btn"><i class="fas fa-arrow-right"></i> العودة إلى المقالات</a>
+                        <button type="button" id="shareArticleBtn" class="share-btn"><i class="fas fa-share-nodes"></i> مشاركة</button>
+                    </div>
                     <p class="dua-note">لا تنسنا من دعوة صالحة بظهر الغيب</p>
                 `;
+
+                const shareBtn = document.getElementById("shareArticleBtn");
+                if (shareBtn) {
+                    shareBtn.addEventListener("click", function() {
+                        shareArticle(title, directUrl);
+                    });
+                }
             } catch (err) {
                 showNotFound("تعذر تحميل نص هذا المقال، قد يكون ملفه غير منشور بعد.");
             }
