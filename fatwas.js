@@ -1,4 +1,11 @@
 const allFatwas = [     {
+        id: "hukm-al-ihtifal-bi-ras-al-sanah-al-idariyyah-marzouki",
+        title: "حكم الاحتفال برأس السنة الإدارية !",
+        author: "الشيخ كمال المرزوقي",
+        date: "السبت 17 رجب 1448 هـ / 26 ديسمبر 2026 م",
+        snippet: "عيد المسيحيّين في ليلة 24 ديسمبر ونهار 25 وبعضهم يعيّد في السّابع من جانفي و‍رأس السّنة الإداريّة 1 جانفي. ولقربهما حصل الاشتباه..."
+    },
+                        {
         id: "hukm-al-musabaqat-ghayr-al-maliyyah-qais-khayari",
         title: "حكم المسابقات التي لا يكون فيها العوض مالا !",
         author: "الشيخ قيس الخياري",
